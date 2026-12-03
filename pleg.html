@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Debugging PLEG unhealthy or stale pod status</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Geist', system-ui, sans-serif; background: #f5f5f5; color: #2d3142;
+           min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 800px; width: 100%; min-width: 0; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow { font-family: 'Geist Mono', monospace; font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em;
+               text-transform: uppercase; color: #4f5d75; margin-bottom: 0.5rem; }
+    h1 { font-family: 'Instrument Serif', serif; font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400;
+         letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 800px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Flowchart · CRI-O metrics debugging</p>
+    <h1>Debugging PLEG unhealthy or stale pod status</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 800 890" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pleg-title pleg-desc">
+        <title id="pleg-title">Debugging PLEG unhealthy or stale pod status</title>
+        <desc id="pleg-desc">Locates stale pod status in slow CRI-O status calls, dropped container events, lost conmon processes, or the kubelet relist.</desc>
+        <defs>
+          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/></pattern>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
+        <path d="M220.0,122.0 V192.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M380.0,248.0 H440.0" fill="none" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <rect x="396.5" y="228.0" width="27" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="410.0" y="237.0" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">YES</text>
+        <path d="M220.0,304.0 V344.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="228.0" y="318.0" width="22" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="233.0" y="327.0" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="start" letter-spacing="0.12em">NO</text>
+        <path d="M380.0,400.0 H440.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="396.5" y="380.0" width="27" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="410.0" y="389.0" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">YES</text>
+        <path d="M220.0,456.0 V496.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="228.0" y="470.0" width="22" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="233.0" y="479.0" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="start" letter-spacing="0.12em">NO</text>
+        <path d="M380.0,552.0 H440.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="396.5" y="532.0" width="27" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="410.0" y="541.0" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">YES</text>
+        <path d="M220.0,608.0 V678.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="228.0" y="637.0" width="22" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="233.0" y="646.0" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="start" letter-spacing="0.12em">NO</text>
+        <rect x="80.0" y="70.0" width="280" height="52" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="220.0" y="92.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">PLEG unhealthy or status stale</text>
+        <text x="220.0" y="108.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">kubelet: &quot;PLEG is not healthy&quot;</text>
+        <polygon points="220.0,192.0 380.0,248.0 220.0,304.0 60.0,248.0" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="220.0" y="242.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Status / List calls slow?</text>
+        <text x="220.0" y="258.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">crio_operations_latency_seconds_total</text>
+        <text x="220.0" y="272.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">List* and *Status</text>
+        <rect x="440.0" y="216.0" width="280" height="64" rx="20" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <text x="580.0" y="238.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">CRI-O overloaded</text>
+        <text x="580.0" y="254.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">SIGUSR1 → goroutine dump in /tmp</text>
+        <text x="580.0" y="268.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">too many containers or slow storage</text>
+        <polygon points="220.0,344.0 380.0,400.0 220.0,456.0 60.0,400.0" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="220.0" y="394.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Container events dropped?</text>
+        <text x="220.0" y="410.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">crio_containers_events_dropped_total</text>
+        <rect x="440.0" y="374.0" width="280" height="52" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="580.0" y="396.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Evented PLEG missed updates</text>
+        <text x="580.0" y="412.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">kubelet waits for the next relist</text>
+        <polygon points="220.0,496.0 380.0,552.0 220.0,608.0 60.0,552.0" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="220.0" y="546.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Conmon gone, container alive?</text>
+        <text x="220.0" y="562.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">crio_containers_stopped_monitor_count</text>
+        <rect x="440.0" y="526.0" width="280" height="52" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="580.0" y="548.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Container exit goes unseen</text>
+        <text x="580.0" y="564.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">conmon killed: check journal / OOM</text>
+        <rect x="80.0" y="678.0" width="280" height="52" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="220.0" y="700.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Look at the kubelet relist</text>
+        <text x="220.0" y="716.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">kubelet_pleg_relist_duration_seconds</text>
+        <line x1="40" y1="800" x2="760" y2="800" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="40" y="816" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND · SHAPE CARRIES TYPE</text>
+        <rect x="40" y="832" width="24" height="12" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="72" y="842" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Symptom / diagnosis (oval)</text>
+        <polygon points="216,838 228,832 240,838 228,844" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="252" y="842" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Metric check (diamond)</text>
+        <line x1="376" y1="840" x2="404" y2="840" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <text x="412" y="842" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Most common cause</text>
+        <line x1="516" y1="840" x2="544" y2="840" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="552" y="842" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Branch</text>
+        <text x="40" y="862" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', monospace">Metric names omit the container_runtime_ prefix; latency means crio_operations_latency_seconds_total{quantile=&quot;0.99&quot;}.</text>
+        <text x="40" y="876" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', monospace">GAP: latency is a Summary, so quantiles are per node; there is no fleet-wide p99.</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
